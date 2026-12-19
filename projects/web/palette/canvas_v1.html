@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<title>palette</title>
+		<style>
+			#test_palette{
+				position: fixed;
+				padding: 0;
+				margin: 0;
+				background-color: #888;
+				border: solid 2px #000;
+				width: 700px;
+				height: 550px;
+				float: left;
+			}
+			h3{
+				margin: 0;
+			}
+			#simplex_scale_factor{
+				width: 150px;
+			}
+			#block{
+				margin-left: 710px;
+			}
+			.cross{
+				appearance: none;
+				width: 20px;
+				height: 20px;
+				/*border: 2px solid #555;*/
+				display: inline-grid;
+				place-content: center;
+				cursor: pointer;
+				font-size: 16px;
+				
+			}
+			
+			.cross::after{
+				content: "🔓";/*"_"*/
+				
+			}
+
+			.cross:checked::after{
+				content: "🔒";/*"✕"*/
+			}
+			
+			.lock{
+				appearance: none;
+				width: 16px;
+				height: 16px;
+				vertical-align: middle;
+				cursor: pointer;
+				background-repeat: no-repeat;
+				background-position: center -1px;
+				background-size: contain;
+				/* Открытый замок */
+				background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNic+PHBhdGggZmlsbD0nIzVmNjM2OCcgZmlsbC1ydWxlPSdldmVub2RkJyBjbGlwLXJ1bGU9J2V2ZW5vZGQnIGQ9J002IDZoNGMxLjQgMCAyLjEgMCAyLjYzNS4yNzNhMi41IDIuNSAwIDAgMSAxLjA5MyAxLjA5MkMxNCA3LjkgMTQgOC42IDE0IDEwdjFjMCAxLjQgMCAyLjEtLjI3MiAyLjYzNWEyLjUgMi41IDAgMCAxLTEuMDkzIDEuMDkzQzEyLjEgMTUgMTEuNCAxNSAxMCAxNUg2Yy0xLjQgMC0yLjEgMC0yLjYzNS0uMjcyYTIuNSAyLjUgMCAwIDEtMS4wOTItMS4wOTNDMiAxMy4xIDIgMTIuNCAyIDExdi0xYzAtMS40IDAtMi4xLjI3My0yLjYzNWEyLjUgMi41IDAgMCAxIDEuMDkyLTEuMDkzYy4xODUtLjA5NC4zODktLjE1NS42MzUtLjE5NlY0YTQgNCAwIDAgMSA1Ljk4MS0yLjQgMSAxIDAgMCAxLTEuNDkgMS4zMzRBMiAyIDAgMCAwIDYgNXonLz48L3N2Zz4=");
+
+
+			}
+
+			.lock:checked{
+				/* Закрытый замок */
+				background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNic+PHBhdGggZmlsbC1ydWxlPSdldmVub2RkJyBjbGlwLXJ1bGU9J2V2ZW5vZGQnIGQ9J00xNCAxMHYxYzAgMS40IDAgMi4xLS4yNzIgMi42MzVhMi41IDIuNSAwIDAgMS0xLjA5MyAxLjA5M0MxMi4xIDE1IDExLjQgMTUgMTAgMTVINmMtMS40IDAtMi4xIDAtMi42MzUtLjI3MmEyLjUgMi41IDAgMCAxLTEuMDkyLTEuMDkzQzIgMTMuMSAyIDEyLjQgMiAxMXYtMWMwLTEuNCAwLTIuMS4yNzMtMi42MzVhMi41IDIuNSAwIDAgMSAxLjA5Mi0xLjA5M2MuMTg1LS4wOTQuMzg5LS4xNTUuNjM1LS4xOTZWNWE0IDQgMCAwIDEgOCAwdjEuMDc3Yy4yNDYuMDQuNDUuMTAyLjYzNS4xOTZhMi41IDIuNSAwIDAgMSAxLjA5MyAxLjA5MkMxNCA3LjkgMTQgOC42IDE0IDEwbS00LTV2MUg2VjVhMiAyIDAgMSAxIDQgMCcvPjwvc3ZnPg==");
+			}
+		</style>
+		<script>
+			/*
+			Пустой холст для рисования.
+			Использовать как шаблон для рисования других объектов.
+			/**/
+			// Вспомогательные функции
+			let createElement = (name, ...attr) => {
+				let elm = document.createElement(name);
+				for(let arr_set of attr)elm.setAttribute(arr_set[0], arr_set[1]);
+				return elm;
+			};
+			function init_input_n(elm, _f, v, max = 0x7FFFFFFF, min = -0x80000000, step = 1){
+				elm.value = v;
+				elm.setAttribute("max", max);
+				elm.setAttribute("min", min);
+				elm.setAttribute("step", step);
+				elm.onchange = e => {//elm.onblur
+					v = isNaN(e.target.valueAsNumber) ? min : e.target.valueAsNumber;
+					if(v < min)e.target.value = v = min;
+					else if(v > max)e.target.value = v = max;
+
+					_f(v);
+				};
+			}
+			function create_input_n_to_n(text, _f_1, _f_2, v, max = 0x7FFFFFFF, min = -0x80000000, step = 1){
+				let span = createElement("span");
+				span.innerHTML = text;
+				
+				let input_n_1 = createElement("input", ["type", "number"], ["step", step], ["min", min], ["max", max], ["value", v]);
+				span.appendChild(input_n_1);
+				let lock = createElement("input", ["class", "lock"], ["type", "checkbox"], ["checked", "true"]);
+				span.appendChild(lock);
+				let input_n_2 = createElement("input", ["type", "number"], ["step", step], ["min", min], ["max", max], ["value", v], ["disabled", "true"]);
+				span.appendChild(input_n_2);
+				span.appendChild(createElement("br"));
+				
+				input_n_1.onchange = e => {//elm.onblur
+					v = isNaN(e.target.valueAsNumber) ? min : e.target.valueAsNumber;
+					if(v < min)e.target.value = v = min;
+					else if(v > max)e.target.value = v = max;
+					_f_1(v);
+					if(lock.checked){
+						input_n_2.valueAsNumber = v;
+						_f_2(v);
+					}
+					g_noise();
+				};
+				
+				input_n_2.onchange = e => {//elm.onblur
+					v = isNaN(e.target.valueAsNumber) ? min : e.target.valueAsNumber;
+					if(v < min)e.target.value = v = min;
+					else if(v > max)e.target.value = v = max;
+					_f_2(v);
+					g_noise();
+				};
+				
+				lock.onchange = e => {//elm.onblur
+					if(lock.checked){
+						input_n_2.disabled = true;
+						if(input_n_2.valueAsNumber !== input_n_1.valueAsNumber){
+							input_n_2.valueAsNumber = input_n_1.valueAsNumber;
+							_f_2(input_n_1.valueAsNumber);
+							g_noise();
+						}
+					}else{
+						input_n_2.disabled = false;
+					}
+				};
+				
+				return span;
+			}
+			function create_select_1_to_2(text, _f_1, _f_2, v, arr_texts){
+				let span = createElement("span");
+				span.innerHTML = text;
+				
+				let select_1 = createElement("select");
+				
+				span.appendChild(select_1);
+				let lock = createElement("input", ["class", "lock"], ["type", "checkbox"], ["checked", "true"]);
+				span.appendChild(lock);
+				let select_2 = createElement("select", ["disabled", "true"]);
+				span.appendChild(select_2);
+				span.appendChild(createElement("br"));
+				
+				arr_texts.forEach(text => {
+					let opt = createElement("option");
+					opt.textContent = text[0];
+					select_1.appendChild(opt);
+					opt = createElement("option");
+					opt.textContent = text[1];
+					select_2.appendChild(opt);
+				});
+				
+				select_1.onchange = e => {//elm.onblur
+					v = e.target.selectedIndex;
+					_f_1(v);
+					if(lock.checked){
+						select_2.selectedIndex = v;
+						_f_2(v);
+					}
+					g_noise();
+				};
+				
+				select_2.onchange = e => {//elm.onblur
+					v = e.target.selectedIndex;
+					_f_2(v);
+					g_noise();
+				};
+				
+				lock.onchange = e => {//elm.onblur
+					if(lock.checked){
+						select_2.disabled = true;
+						if(select_2.selectedIndex !== select_1.selectedIndex){
+							select_2.selectedIndex = select_1.selectedIndex;
+							_f_2(select_1.selectedIndex);
+							g_noise();
+						}
+					}else{
+						select_2.disabled = false;
+					}
+				};
+				
+				return span;
+			}
+			let max_view_wh = 8192;
+			let min_view_wh = 1;
+			
+			// Рандомы
+			const DIV_F32 = 1 / 0xFFFFFFFF;
+			let seed = 0x77777777;//(Math.random() * 0x100000000) >>> 0;//0x77777777;//сид для рандома.
+			//let seed = (Math.random() * 0x100000000) >>> 0;//0x77777777;//сид для рандома.
+			
+			let rand_1d_F32 = h => {// Возвращает от 0 до 0xFFFFFFFF.
+				h = (h + seed) | 0;
+				h ^= h >>> 17;
+				h = Math.imul(h, 0xed5ad4bb);
+				h ^= h >>> 11;
+				h = Math.imul(h, 0xac4c1b51);
+				h ^= h >>> 15;
+				h = Math.imul(h, 0x31848bab);
+				h ^= h >>> 14;
+				return h >>> 0;
+			};
+			
+			let seed_x0 = rand_1d_F32(1);
+			let seed_x1 = rand_1d_F32(2);
+			let seed_y0 = rand_1d_F32(3);
+			let seed_y1 = rand_1d_F32(4);
+			
+			let rand_1d_seed = (h, s) => {// Возвращает от 0 до 1 включительно [0, 1]
+				h = (h + s) | 0;
+				h ^= h >>> 17;
+				h = Math.imul(h, 0xed5ad4bb);
+				h ^= h >>> 11;
+				h = Math.imul(h, 0xac4c1b51);
+				h ^= h >>> 15;
+				h = Math.imul(h, 0x31848bab);
+				h ^= h >>> 14;
+				return (h >>> 0) * DIV_F32;
+			};
+			
+			// ШУМЫ
+			// Функция сглаживания Кэна Перлина (Smootherstep: 6t⁵ - 15t⁴ + 10t³)
+			let fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+			// Линейная интерполяция (Lerp)
+			let lerp = (t, a, b) => a + t * (b - a);
+			
+			let example_noise_1d = x => {// Принимает от 0, возвращает от 0 до 1
+				let x0 = x | 0;
+				let x1 = x0 + 1;
+				let t = x - x0;
+				let u = fade(t);
+				let dot0 = rand_1d_seed(x0, seed);
+				let dot1 = rand_1d_seed(x1, seed);
+				return lerp(u, dot0, dot1);
+			};
+			
+			// определяем смещение внутри ячейки. // смещение с первой половины ячейки.
+			let shift_ratio = 0.8;// Процент сдвига разделителей ячейки [0, 1), если 1 то может схлопнутся в редких случаях в ноль.
+			let noise_1d_seed = (t, s0, s1) => {//Принимает t от 0, возвращает от 0 до 1
+				t++;// Чтоб в случае ноль и последующим возможным сдвигом назад не уйти в минус числа.
+				let t_int = t | 0;// нашли номер базовой ячейки.
+				let step_a = t_int + rand_1d_seed(t_int, s0) * shift_ratio;// позиуия первого разделителя.
+				let step_b;// позиция второго разделителя.
+				if(t < step_a){
+					step_b = step_a;
+					t_int--;
+					step_a = t_int + rand_1d_seed(t_int, s0) * shift_ratio;
+				}else step_b = (t_int + 1) + rand_1d_seed(t_int + 1, s0) * shift_ratio;
+				t = (t - step_a) / (step_b - step_a);// интерполяуия.
+				return lerp(fade(t), rand_1d_seed(t_int, s1), rand_1d_seed(t_int + 1, s1));
+			};
+			
+			//Фрактальный шум.
+			let fractal_noise_1d = (t, s0, s1, octaves = 4, persistence = 0.5, lacunarity = 2.0) => {
+				let total = 0.0;
+				let frequency = 1.0;
+				let amplitude = 1.0;
+				let maxValue = 0.0;
+
+				for(let i = 0; i < octaves; i++){
+					total += noise_1d_seed(t * frequency, s0, s1) * amplitude;
+					maxValue += amplitude;
+					amplitude *= persistence;
+					frequency *= lacunarity;
+				}
+				return total / maxValue;
+			};
+			
+			
+			
+			
+			
+			// Константы переменные.
+			let container;
+			let canvas;
+			let ctx;
+			let canvas_w;
+			let canvas_h;
+			
+			let view_w = 512;
+			let view_h = 512;
+			let view_x;
+			let view_y;
+			let view_z = 1;
+			let step_z = .9;//шаг масштабирования
+			let step_inv_z = 1 / step_z;
+			
+			const MAX_ZOOM = 23;
+			let view_z_max = view_z * Math.pow(step_inv_z, Math.round(Math.log(MAX_ZOOM / view_z) / Math.log(step_inv_z)));// близко к MAX_ZOOM.
+			let view_z_min = view_z * (step_z ** 23);
+			
+			let view_canvas = createElement('canvas');
+			let view_ctx = view_canvas.getContext('2d');
+			let view_data;
+			let buf_32;
+			let buf_32_length;
+			
+			// Функция рисования.
+			
+			// шум
+			//let seed = 0x77777777;//(Math.random() * 0x100000000) >>> 0;//0x77777777;//сид для рандома.
+			
+			let random_n = n => {// Возваащает от 0 до 1
+				n  = (n ^ seed) >>> 0;
+				n  = Math.imul((n >>> 16) ^ n, 0x45d9f3b);
+				n  = Math.imul((n >>> 16) ^ n, 0x45d9f3b);
+				n = (n >>> 16) ^ n;
+				return (n >>> 0) / 0xFFFFFFFF;//(n >>> 0) / 2147483648 - 1;
+			};
+			
+			let noise1D_f = x => {
+				let total = 0;
+				let freq = 1; // Начальная частота (для пикселей; для диапазона 0..10 поставьте ~0.5)
+				let amp = .5;   // Начальная амплитуда
+				let shift = 0;   // Сдвиг фазы, чтобы убрать общие нули
+				let octaves = 3;
+				for(let i = 0; i < octaves; i++){
+					let nx = x * freq + shift;
+					let x0 = nx | 0;
+					let x1 = x0 + 1;
+					let t = nx - x0;
+					let u = t * t * t * (t * (t * 6 - 15) + 10);
+					
+					// 1. Быстрое перемешивание
+					let dot0 = random_n(x0);
+					
+					let dot1 = random_n(x1);
+					
+					total += (dot0 * t * (1 - u) + dot1 * (t - 1) * u) * amp;
+					
+					freq *= 2.53;  // Нецелый множитель (лакунарность) ломает симметрию сетки
+					amp *= 0.45;   // Затухание силы мелких волн (персистентность)
+					shift += 17.3; // Сдвигаем каждую следующую октаву
+				}
+				
+				return total;
+			};
+			
+			
+			let flag_t = true;
+			let cell_wh = 50;// 1
+			let cell_w = cell_wh;// Величена ячейки.
+			let cell_h = cell_wh;// Величена ячейки.
+			let cell_w_inv = 1 / cell_w;
+			let cell_h_inv = 1 / cell_h;
+			let div_2 = .5;// 2
+			let _step_yx_div_2_x = div_2;// Половина величены ячейки.
+			let _step_yx_div_2_y = div_2;// Половина величены ячейки.
+			let div_step = 200;// 3
+			let step_x = 1 / div_step;//(200 + (50 * random_n(x)));// величена шага изменения толщины.
+			let step_y = 1 / div_step;//(200 + (50 * random_n(x)));// величена шага изменения толщины.
+			let p_step = .44;// 4
+			let _step_w = p_step;// процент толщины относительно ячейки. должн быть меньше 50 процентов. так как координаты относительно центра ячейки.
+			let _step_h = p_step;// толщина относительно ячейки.
+			let p_xy = .5;// 5
+			let p_x = p_xy;// Процент искожения от максимальной
+			let p_y = p_xy;// Процент искожения от максимальной
+			let noise_i_x_mode = 0;
+			let noise_i_y_mode = 0;
+			let pi_half = Math.PI / 2;
+			let normals_flag = true;
+			let heights_flag = true;
+			let mix_mode = 0;
+			let seed_0_mode = true;
+			let seed_1_mode = true;
+			let background_c = 170;
+			let min_c = 0;
+			let max_c = 255;
+			let ground_i = 0;
+			function f_(x, y){
+				let step_yx_div_2_x = cell_w * _step_yx_div_2_x;// Половина величены ячейки.
+				let step_yx_div_2_y = cell_h * _step_yx_div_2_y;// Половина величены ячейки.
+				let step_w = cell_w * _step_w;// толщина относительно ячейки.
+				let step_h = cell_h * _step_h;// толщина относительно ячейки.
+				
+				
+				let sin_x = Math.sin(x * Math.PI * cell_w_inv);
+				let sin_y = Math.sin(y * Math.PI * cell_h_inv);
+				
+				let sin_xy = sin_x * sin_y;
+				
+				// Переменная для шума.
+				let noise_i_x;
+				switch(noise_i_x_mode){
+					case 0: noise_i_x = x + (y * cell_w_inv | 0) * view_w; break;
+					case 1: noise_i_x = x + (y * cell_w_inv | 0) * 200000; break;
+					case 2: noise_i_x = x + (y * cell_w_inv) * view_w; break;
+					case 3: noise_i_x = x + y * view_w; break;
+				}
+				let noise_i_y;
+				switch(noise_i_y_mode){
+					case 0: noise_i_y = y + (x * cell_h_inv | 0) * view_h; break;
+					case 1: noise_i_y = y + (x * cell_h_inv | 0) * 200000; break;
+					case 2: noise_i_y = y + (x * cell_h_inv) * view_h; break;
+					case 3: noise_i_y = y + x * view_h; break;
+				}
+				
+				
+				
+				
+				//if((i & 31) === 0)alert(noise_i_x + "\n" + noise_i_y);
+				//alert(noise_i_x + "\n" + noise_i_y);
+				//let noise_cof_x = (noise1D(noise_i_x / 50) + 1) / 2;//noise1D(noise_i_x / 50);// процент изменений 20 при делении на 5
+				//let noise_cof_x = 1 - noise1D_x(noise_i_x * step_x) * p_x;
+				
+				//let noise_cof_y = 1 - noise1D_y(noise_i_y * step_y) * p_y;
+				//let noise_cof_y = 1 - noise1D_y_v2(x, y, cell_h, step_y) * p_y;
+				
+				let noise_cof_x = 1 - noise_1d_seed(noise_i_x * step_x, seed_x0, seed_x1) * p_x;
+				let noise_cof_y = 1 - noise_1d_seed(noise_i_y * step_y, seed_0_mode ? seed_y0: seed_x0, seed_1_mode ? seed_y1: seed_x1) * p_y;
+				
+				
+				
+				//noise_cof_x = 1;
+				
+				//if(noise_cof_y > 1)return 0xFF0000FF;
+				//if(flag_t && noise_cof_y > 1){alert(0xFF0000FF);flag_t = false;}
+				
+				//let noise_cof_x = 1 - noise1D(x) / (1 / .25);// для 25% noise1D возвращает от 0 до 1
+				
+				// Позиция на дуге окружности.
+				//############## поиция относительно центра ##### рандомная толщина внутри ячейки.
+				let circle_x = (x % cell_w - step_yx_div_2_x) / (step_w * noise_cof_y);// Потом ускорить через умножение.
+				let circle_y = (y % cell_h - step_yx_div_2_y) / (step_h * noise_cof_x);
+				//alert(circle_x+"\n"+circle_y);
+				//let circle_x = (x % cell_w - step_yx_div_2_x) / (step_h * noise_cof_y);
+				//let circle_y = (y % cell_h - step_yx_div_2_y) / (step_w * noise_cof_x);
+				
+				//alert(noise_cof_y+"\n"+(noise_i_y * step_y)+"\n"+circle_y);
+				
+				//let circle_y = (y - 225) / (25 * noise_cof_x);
+				
+				//let circle_x = (x % 100 - 50) / (50 * .75);
+				
+				
+				let circle_sin_xy;
+				
+				//circle_sin_xy = (sin_xy + 1) * .5;
+				
+				//n = circle_sin_xy * ((1 - circle_x * circle_x) ** .5);
+				//n = circle_sin_xy * ((1 - circle_y * circle_y) ** .5);
+				
+					//n = circle_sin_xy * ((1 - circle_y * circle_y) ** .5);
+					//n = circle_sin_xy * (Math.abs(1 - circle_y * circle_y) ** .5);
+					//n = 1 * (Math.abs(1 - circle_y * circle_y) ** .5);
+					//n = noise_cof_x;
+					//n = circle_y;
+					
+					//if(Number.isNaN(n))return 0xFF0000FF;
+				//*
+				let h = 1;// Высоты.
+				let n = 1;// Нормали.
+				if(circle_x >= -1 && circle_x <= 1 && (sin_xy < 0 || circle_y < -1 || circle_y > 1)){
+					if(heights_flag){
+						//sin_xy = (sin_xy + 1) * .5;
+						//sin_xy = 1 - sin_xy;
+						//circle_sin_xy = (sin_xy + 1) * .5;
+						circle_sin_xy = (3 - sin_xy) * .25;
+						//circle_sin_xy = 1 - (sin_xy + 1) * .5;
+						h = circle_sin_xy * ((1 - circle_x * circle_x) ** .5);
+						//n = circle_sin_xy * (1 - Math.abs((Math.acos(circle_x) - pi_half) / pi_half));// Нормаль полуокружности.
+						//return 0xFF0000FF;
+					}
+					if(normals_flag){
+						//let cos_x = (1 - circle_sin_xy * circle_sin_xy) ** 0.5;
+						let cos_x = (1 - sin_xy * sin_xy) ** 0.5;
+						let normal_angle = Math.atan2(1, -cos_x);
+						//n = (1 - Math.abs((normal_angle - pi_half) / pi_half));// нормаль синусойды.
+						n = (1 - Math.abs((Math.acos(circle_x) - pi_half) / pi_half)) * (1 - Math.abs((normal_angle - pi_half) / pi_half));
+					}
+				}else{
+					if(heights_flag){
+						circle_sin_xy = (sin_xy + 1) * .5;
+						h = circle_sin_xy * ((1 - circle_y * circle_y) ** .5);
+					}
+					if(normals_flag){
+						let cos_x = (1 - sin_xy * sin_xy) ** 0.5;
+						let normal_angle = Math.atan2(1, -cos_x);
+						//n = (1 - Math.abs((normal_angle - pi_half) / pi_half));// нормаль синусойды.
+						//n = circle_sin_xy * (1 - Math.abs((Math.acos(circle_y) - pi_half) / pi_half));// Нормаль полуокружности.
+						n = (1 - Math.abs((Math.acos(circle_y) - pi_half) / pi_half)) * (1 - Math.abs((normal_angle - pi_half) / pi_half));
+					}
+				}
+				/**/
+				
+				if(heights_flag === normals_flag){// То смешиваем.
+					if(mix_mode === 0)n = (h + n) * .5;// Правильный вариант.
+					else n *= h;
+				}else n *= h;
+				
+				n = n * 255;
+				if(Number.isNaN(n))n = background_c;//0xFF888888;
+				if(n < min_c)n = min_c;
+				else if(n > max_c)n = max_c;
+				n |= 0;
+				
+				
+				//if(noise_i_y % 200 === 0)return 0xFF0000FF;// проблема.
+				//if(n < 0x88)n = 0x88;
+				
+				return 0xFF000000 | (n << 16) | (n << 8) | n;
+			}
+			
+			function g_noise(){
+				if(!document.getElementById('fix_seed').checked){
+					document.getElementById('seed').value = seed = (Math.random() * 0x100000000) >>> 0;
+					seed_x0 = rand_1d_F32(1);
+					seed_x1 = rand_1d_F32(2);
+					seed_y0 = rand_1d_F32(3);
+					seed_y1 = rand_1d_F32(4);
+					
+				}
+				// Место для рисования.
+				for(let i = 0; i < buf_32_length; i++){
+					buf_32[i] = f_(i % view_w, i / view_w | 0);// для ширины не степени двойки.
+					//buf_32[i] = f_(i & 511, i >> 9);// для ширины степени двойки.
+					
+				}
+				
+				
+				view_ctx.putImageData(view_data, 0, 0, 0, 0, view_w, view_h);
+				drawScene();
+				ground_i = 0;
+				info("Холст: " + view_w + " x " + view_h + ". seed: " + seed + ", ground: " + ground_i);
+			}
+			
+			function init_view_canvas(){
+				
+				view_canvas.width = view_w;
+				view_canvas.height = view_h;
+				view_data = view_ctx.createImageData(view_w, view_h);
+				buf_32 = new Uint32Array(view_data.data.buffer);
+				buf_32_length = buf_32.length;
+				
+				g_noise();
+				
+			}
+			
+			function init_view(){
+				init_view_canvas();
+				init_input_n(
+					document.getElementById('view_w'),
+					v => {
+						view_w = v | 0;
+						// логика
+						init_view_canvas();
+					},
+					view_w,
+					max_view_wh,
+					min_view_wh
+				);
+				init_input_n(
+					document.getElementById('view_h'),
+					v => {
+						view_h = v | 0;
+						// логика
+						init_view_canvas();
+					},
+					view_h,
+					max_view_wh,
+					min_view_wh
+				);
+				init_input_n(
+					document.getElementById('seed'),
+					v => {
+						document.getElementById('fix_seed').checked = true;
+						seed = v >>> 0;
+						seed_x0 = rand_1d_F32(1);
+						seed_x1 = rand_1d_F32(2);
+						seed_y0 = rand_1d_F32(3);
+						seed_y1 = rand_1d_F32(4);
+						g_noise();
+						
+					},
+					seed,
+					0xFFFFFFFF,
+					0
+				);
+				
+				let elm_c = document.getElementById("ui");
+				
+				elm_c.appendChild(
+					create_input_n_to_n(
+						"cell_wh(" + cell_wh + "): ",
+						v => {
+							cell_w = v;
+							cell_w_inv = 1 / cell_w;
+						},
+						v => {
+							cell_h = v;
+							cell_h_inv = 1 / cell_h;
+						},
+						cell_wh,
+						2000000000,
+						-2000000000,
+						5
+					)
+				);
+				elm_c.appendChild(
+					create_input_n_to_n(
+						"div_2(" + div_2 + "): ",
+						v => {_step_yx_div_2_x = v;},
+						v => {_step_yx_div_2_y = v;},
+						div_2,
+						1.5,
+						-.5,
+						0.05
+					)
+				);
+				elm_c.appendChild(
+					create_input_n_to_n(
+						"div_step(" + div_step + "): ",
+						v => {step_x = 1 / v;},
+						v => {step_y = 1 / v;},
+						div_step,
+						2000000000,
+						-2000000000,
+						20
+					)
+				);
+				elm_c.appendChild(
+					create_input_n_to_n(
+						"p_step(" + p_step + "): ",
+						v => {_step_w = v;},
+						v => {_step_h = v;},
+						p_step,
+						2,
+						-2,
+						0.01
+					)
+				);
+				
+				elm_c.appendChild(
+					create_input_n_to_n(
+						"p_xy(" + p_xy + "): ",
+						v => {p_x = v;},
+						v => {p_y = v;},
+						p_xy,
+						2000,
+						-2000,
+						0.05
+					)
+				);
+				
+				elm_c.appendChild(
+					create_select_1_to_2(
+						"noise_i_xy: ",
+						v => {noise_i_x_mode = v;},
+						v => {noise_i_y_mode = v;},
+						0,
+						[
+							["x + (y * cell_w_inv | 0) * view_w", "y + (x * cell_h_inv | 0) * view_h"],
+							["x + (y * cell_w_inv | 0) * 200000", "y + (x * cell_h_inv | 0) * 200000"],
+							["x + (y * cell_w_inv) * view_w", "y + (x * cell_h_inv) * view_h"],
+							["x + y * view_w", "y + x * view_h"]
+						]
+					)
+				);
+				
+			}
+
+			window.onload = () => {
+				
+				container = document.getElementById("test_palette");
+				canvas_w = container.clientWidth;
+				canvas_h = container.clientHeight;
+
+				view_x = (canvas_w - view_w * view_z) >> 1;
+				view_y = (canvas_h - view_h * view_z) >> 1;
+				
+				canvas = createElement('canvas', ['style', 'width:100%;height:100%;display:block;']);
+				canvas.width = canvas_w;
+				canvas.height = canvas_h;
+
+				container.innerHTML = '';
+				container.appendChild(canvas);
+
+				ctx = canvas.getContext('2d');
+				ctx.imageSmoothingEnabled = false;// Отключаем сглаживание
+				
+				let checkbox_normals = document.getElementById("normals");
+				let checkbox_heights = document.getElementById("heights");
+				normals_flag = checkbox_normals.checked;
+				heights_flag = checkbox_heights.checked;
+				checkbox_normals.onchange = e => {
+					normals_flag = e.target.checked;
+					if(!normals_flag && !heights_flag)checkbox_heights.checked = heights_flag = true;
+					g_noise();
+				};
+				
+				checkbox_heights.onchange = e => {
+					heights_flag = e.target.checked;
+					if(!normals_flag && !heights_flag)checkbox_normals.checked = normals_flag = true;
+					g_noise();
+				};
+				
+				let elm_mix_mode = document.getElementById("mix_mode");
+				mix_mode = elm_mix_mode.selectedIndex;
+				elm_mix_mode.onchange = e => {
+					mix_mode = e.target.selectedIndex;
+					g_noise();
+				};
+				
+				let elm_seed_0_mode = document.getElementById("seed_0_mode");
+				seed_0_mode = !elm_seed_0_mode.selectedIndex;
+				elm_seed_0_mode.onchange = e => {
+					seed_0_mode = !e.target.selectedIndex;
+					g_noise();
+				};
+				let elm_seed_1_mode = document.getElementById("seed_1_mode");
+				seed_1_mode = !elm_seed_1_mode.selectedIndex;
+				elm_seed_1_mode.onchange = e => {
+					seed_1_mode = !e.target.selectedIndex;
+					g_noise();
+				};
+				
+				let elm_shift_ratio = document.getElementById("shift_ratio");
+				shift_ratio = elm_shift_ratio.valueAsNumber;
+				elm_shift_ratio.onchange = e => {
+					if(isNaN(e.target.valueAsNumber))e.target.valueAsNumber = .8;
+					shift_ratio =  e.target.valueAsNumber;
+					g_noise();
+				};
+				
+				let elm_background_c = document.getElementById("background_c");
+				background_c = elm_background_c.valueAsNumber;
+				elm_background_c.onchange = e => {
+					if(isNaN(e.target.valueAsNumber))e.target.valueAsNumber = 170;
+					background_c =  e.target.valueAsNumber;
+					g_noise();
+				};
+				
+				let elm_min_c = document.getElementById("min_c");
+				min_c = elm_min_c.valueAsNumber;
+				elm_min_c.onchange = e => {
+					if(isNaN(e.target.valueAsNumber))e.target.valueAsNumber = 0;
+					min_c =  e.target.valueAsNumber;
+					g_noise();
+				};
+				
+				let elm_max_c = document.getElementById("max_c");
+				max_c = elm_max_c.valueAsNumber;
+				elm_max_c.onchange = e => {
+					if(isNaN(e.target.valueAsNumber))e.target.valueAsNumber = 255;
+					max_c =  e.target.valueAsNumber;
+					g_noise();
+				};
+				
+				
+				init_view();
+
+				let offsetX, offsetY, isDragging = false;
+
+				canvas.addEventListener('mousedown', (e) => {
+					isDragging = true;
+					offsetX = e.clientX;
+					offsetY = e.clientY;
+					
+				});
+
+				canvas.addEventListener('dblclick', (e) => {
+					view_x = (canvas_w - view_w) / 2 | 0;
+					view_y = (canvas_h - view_h) / 2 | 0;
+					view_z = 1;
+					drawScene();
+				});
+
+				canvas.addEventListener('mousemove', (e) => {
+					if (!isDragging) return;
+
+					view_x += e.movementX;
+					view_y += e.movementY;
+					drawScene();
+				});
+
+				canvas.addEventListener('mouseup', () => {
+					isDragging = false;
+				});
+				canvas.addEventListener('mouseleave', () => {
+					isDragging = false;
+				});
+
+				canvas.addEventListener('wheel', (e) => {
+					e.preventDefault();
+					//view_z *= e.deltaY < 0 ? .9: 1.1;
+					let temp_z = view_z;
+					
+					view_z *= e.deltaY < 0 ? step_inv_z: step_z;
+					if(view_z < view_z_min)view_z = view_z_min;
+					else if(view_z > view_z_max)view_z = view_z_max;
+					else if(view_z < 1.000000001 && view_z > 0.99999999)view_z = 1;
+
+					let offsetX = e.offsetX - view_x;
+					let offsetY = e.offsetY - view_y;
+
+					temp_z = view_z / temp_z;
+
+					offsetX *= temp_z;
+					offsetY *= temp_z;
+
+					view_x = e.offsetX - offsetX;
+					view_y = e.offsetY - offsetY;
+
+					drawScene();
+					out("zoom: " + view_z);
+				}, { passive: false });
+				
+			};
+
+			function drawScene(){
+				ctx.fillStyle = '#AAA';//'#87CEFA';
+				ctx.fillRect(0, 0, canvas_w, canvas_h);
+
+				ctx.drawImage(view_canvas, 0, 0, view_w, view_h, view_x, view_y, view_w * view_z, view_h * view_z);
+			}
+			
+			function ground(){
+				let buf_8 = new Uint8Array(buf_32_length);
+				
+				if(isNaN(document.getElementById("ground_count").valueAsNumber))document.getElementById("ground_count").valueAsNumber = 1;
+				
+				let ground_count = document.getElementById("ground_count").valueAsNumber;
+				
+				for(let j = 0; j < ground_count; j++){
+					for(let i = 0; i < buf_32_length; i++)buf_8[i] = buf_32[i];
+					
+					let i_bottom = buf_32_length - view_w;
+					let i_min = buf_32_length - 1;
+					let c;
+					let i = 0;
+					for(; i < view_w; i++){
+						if(i > 0)c = buf_8[i] + buf_8[i - 1];
+						else c = buf_8[i] + buf_8[i];
+						
+						if(i < i_bottom)c += buf_8[i + view_w] + buf_8[i + 1];
+						else if(i < i_min)c += buf_8[i] + buf_8[i + 1];
+						else c += buf_8[i] + buf_8[i];
+						c >>= 2;
+						if(c > buf_8[i])buf_32[i] = 0xFF000000 | (c << 16) | (c << 8) | c;
+					}
+					for(; i < i_bottom; i++){
+						c = (buf_8[i - 1] + buf_8[i + 1] + buf_8[i - view_w] + buf_8[i + view_w]) >> 2;
+						if(c > buf_8[i])buf_32[i] = 0xFF000000 | (c << 16) | (c << 8) | c;
+					}
+					for(; i < buf_32_length; i++){
+						if(i >= view_w)c = buf_8[i - view_w] + buf_8[i - 1];
+						else if(i > 0)c = buf_8[i] + buf_8[i - 1];
+						else c = buf_8[i] + buf_8[i];
+						
+						if(i < i_min)c += buf_8[i] + buf_8[i + 1];
+						else c += buf_8[i] + buf_8[i];
+						c >>= 2;
+						if(c > buf_8[i])buf_32[i] = 0xFF000000 | (c << 16) | (c << 8) | c;
+					}
+					
+					
+					
+					view_ctx.putImageData(view_data, 0, 0, 0, 0, view_w, view_h);
+					drawScene();
+					ground_i++;
+				}
+				
+				info("Холст: " + view_w + " x " + view_h + ". seed: " + seed + ", ground: " + ground_i);
+			}
+
+			function test(){
+				let test = "test_palette";
+				out(test);
+			}
+			function out(text){
+				document.getElementById("out").innerHTML = text;
+			}
+			function info(text){
+				document.getElementById("info").innerHTML = text;
+			}
+		</script>
+	</head>
+	<body>
+		<div id="test_palette"></div>
+		<div id="block">
+			<span id="ui">
+				Холст: <input type="number" id="view_w" step="1" min="1" max="4096" value="512"> x 
+				<input type="number" id="view_h" step="1" min="1" max="4096" value="512">
+				<br>
+				seed: <input type="number" id="seed" step="1" min="0" max="4294967295" value="0"> fix:<input class="lock" type="checkbox" id="fix_seed">
+				<br>
+				Нормали: <input type="checkbox" id="normals" checked> Высоты: <input type="checkbox" id="heights" checked>
+				Смешивание: 
+				<select id="mix_mode">
+					<option selected>Сумма</option>
+					<option>Умножение</option>
+				</select>
+				<br>
+				shift_ratio_seed_0: <input type="number" id="shift_ratio" step="0.1" min="0" max="1" value="0.8">
+				<br>
+				seed_0_len: 
+				<select id="seed_0_mode">
+					<option selected>Разные</option>
+					<option>Одинаковые</option>
+				</select>
+				seed_1_xy: 
+				<select id="seed_1_mode">
+					<option selected>Разные</option>
+					<option>Одинаковые</option>
+				</select>
+				<br>
+				background_c: <input type="number" id="background_c" step="1" min="0" max="255" value="170">
+				min_c: <input type="number" id="min_c" step="1" min="0" max="255" value="0">
+				max_c: <input type="number" id="max_c" step="1" min="0" max="255" value="255">
+				<br>
+			</span>
+			<input type="button" onclick="ground()" value="ground" /> count <input type="number" id="ground_count" step="1" min="0" max="100" value="1">
+			<br>
+			<input type="button" onclick="g_noise()" value="render" />
+			<br>
+			<span id="info">info</span>
+			<br>
+			<input type="button" onclick="test()" value="test" />
+			<br>
+			<span id="out">out</span>
+		</div>
+	</body>
+</html>

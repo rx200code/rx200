@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<title>line</title>
+		<style>
+			#test_palette{
+				/**
+				position: relative;
+				/**/
+				position: fixed;
+				padding: 0;
+				margin: 0;
+				background-color: #888;
+				border: solid 2px #000;
+				width: 700px;
+				height: 550px;
+				float: left;
+			}
+			h3{
+				margin: 0;
+			}
+			#simplex_scale_factor{
+				width: 150px;
+			}
+			#block{
+				margin-left: 710px;
+			}
+		</style>
+		<script>
+			/*
+			Рисуем линию.
+			/**/
+			// Вспомогательные функции
+			let createElement = (name, ...attr) => {
+				let elm = document.createElement(name);
+				for(let arr_set of attr)elm.setAttribute(arr_set[0], arr_set[1]);
+				return elm;
+			};
+			// Константы переменные.
+			let container;
+			let canvas;
+			let ctx;
+			let canvas_w;
+			let canvas_h;
+			
+			let view_w = 512;
+			let view_h = 512;
+			let view_x;
+			let view_y;
+			let view_z = 1;
+			let view_canvas = createElement('canvas');
+			let view_ctx = view_canvas.getContext('2d');
+			view_canvas.width = view_w;
+			view_canvas.height = view_h;
+			let view_data = view_ctx.createImageData(view_w, view_h);
+			let buf_32 = new Uint32Array(view_data.data.buffer);
+			const buf_32_length = buf_32.length;
+			
+			// линия задается функцией
+			let r = 2;
+			let x0 = 50;
+			let x1 = 450;
+			let y0 = 50;
+			let y1 = 50;
+			let dx = x1 - x0;
+			let dy = y1 - y0;
+			let l2 = dx * dx + dy * dy;
+			let line_l = l2 ** .5;
+			
+			// шум
+			let seed = 0x77777777;//(Math.random() * 0x100000000) >>> 0;//0x77777777;//сид для рандома.
+			let noise1D = x => {
+				let total = 0;
+				let freq = 1; // Начальная частота (для пикселей; для диапазона 0..10 поставьте ~0.5)
+				let amp = .5;   // Начальная амплитуда
+				let shift = 0;   // Сдвиг фазы, чтобы убрать общие нули
+				let octaves = 3;
+				for(let i = 0; i < octaves; i++){
+					let nx = x * freq + shift;
+					let x0 = nx | 0;
+					let x1 = x0 + 1;
+					let t = nx - x0;
+					let u = t * t * t * (t * (t * 6 - 15) + 10);
+					
+					// 1. Быстрое перемешивание
+					let dot0  = (x0 ^ seed) >>> 0;
+					dot0  = ((dot0 >>> 16) ^ dot0) * 0x45d9f3b;
+					dot0  = ((dot0 >>> 16) ^ dot0) * 0x45d9f3b;
+					dot0  = (dot0 >>> 0) / 2147483647 - 1;
+					
+					let dot1  = (x1 ^ seed) >>> 0;
+					dot1  = ((dot1 >>> 16) ^ dot1) * 0x45d9f3b;
+					dot1  = ((dot1 >>> 16) ^ dot1) * 0x45d9f3b;
+					dot1  = (dot1 >>> 0) / 2147483647 - 1;
+					
+					total += (dot0 * t * (1 - u) + dot1 * (t - 1) * u) * amp;
+					
+					freq *= 2.53;  // Нецелый множитель (лакунарность) ломает симметрию сетки
+					amp *= 0.45;   // Затухание силы мелких волн (персистентность)
+					shift += 17.3; // Сдвигаем каждую следующую октаву
+				}
+				
+				return total;
+			};
+			
+			function f_of_xy(x, y){
+				let t0 = ((x - x0) * dx + (y - y0) * dy) / l2;
+				
+				let distance;
+				/* Вариант 1
+				if(t0 < 0)distance = Math.hypot(x - x0, y - y0);
+				else if(t0 > 1)distance = Math.hypot(x - x1, y - y1);
+				else distance = Math.hypot(x - x0 - t0 * dx, y - y0 - t0 * dy);
+				return distance > r ? 0xFFE0F8FA: 0xFF000000;
+				/**/
+				//* Вариант 2 с учетом площади покрытия пикселя.
+				let nx, ny;
+				if (t0 < 0) {
+					distance = Math.hypot(x - x0, y - y0);
+					nx = distance > 0 ? (x - x0) / distance : 0;
+					ny = distance > 0 ? (y - y0) / distance : 0;
+				} else if (t0 > 1) {
+					distance = Math.hypot(x - x1, y - y1);
+					nx = distance > 0 ? (x - x1) / distance : 0;
+					ny = distance > 0 ? (y - y1) / distance : 0;
+				} else {
+					let px = x0 + t0 * dx;
+					let py = y0 + t0 * dy;
+					distance = Math.hypot(x - px, y - py);
+					nx = -dy / line_l;
+					ny = dx / line_l;
+					
+					
+				}
+				
+				//* test
+				let temp = (x - x0) * dy - (y - y0) * dx;
+				//let offset = Math.sin(t0 * 2 * Math.PI) * 30;
+				let offset = noise1D(t0 * 1) * 40;
+				if(temp >= 0)distance += offset;
+				else distance -= offset;
+				/**/
+				
+				
+				
+
+				let half_proj = (Math.abs(nx) + Math.abs(ny)) * 0.5;
+				let inv_proj = 1.0 / (2.0 * half_proj);
+
+				let c1 = Math.min(1, Math.max(0, (half_proj - (distance - r)) * inv_proj));
+				let c2 = Math.min(1, Math.max(0, (half_proj - (distance + r)) * inv_proj));
+				let coverage = c1 - c2;
+				
+				if(coverage <= 0)return 0xFFE0F8FA;
+				else if(coverage >= 1)return 0xFF000000;
+				else{
+					let cof_inv_a = 1 - coverage;
+					return 0xFF000000 | (0xE0 * cof_inv_a << 16) | (0xF8 * cof_inv_a << 8) | (0xFA * cof_inv_a);
+				}
+				
+				/**/
+				
+			}
+			function init_view_canvas(){
+				for(let i = 0; i < buf_32_length; i++)buf_32[i] = 0xFFE0F8FA;// Начальный цвет в ABGR
+				// Место для рисования.
+				for(let i = 0; i < buf_32_length; i++){
+					//let y = i / view_w | 0;
+					
+					//buf_32[i] = f_of_xy(i % view_w, i / view_w | 0);// для ширины не степени двойки.
+					buf_32[i] = f_of_xy(i & 511, i >> 9);// для ширины степени двойки.
+					
+				}
+				
+				view_ctx.putImageData(view_data, 0, 0, 0, 0, view_w, view_h);
+				
+				/* для теста рисуем канвасом
+				view_ctx.beginPath();
+				view_ctx.moveTo(x0, y0 + 100);
+				view_ctx.lineTo(x1, y1 + 100);
+
+				view_ctx.lineWidth = r * 2;
+				view_ctx.lineCap = 'round';
+				view_ctx.strokeStyle = '#000000';
+				view_ctx.stroke();
+				/**/
+			}
+
+			window.onload = () => {
+				init_view_canvas();
+				container = document.getElementById("test_palette");
+				canvas_w = container.clientWidth;
+				canvas_h = container.clientHeight;
+
+				view_x = (canvas_w - view_w * view_z) >> 1;
+				view_y = (canvas_h - view_h * view_z) >> 1;
+				
+				canvas = createElement('canvas', ['style', 'width:100%;height:100%;display:block;']);
+				canvas.width = canvas_w;
+				canvas.height = canvas_h;
+
+				container.innerHTML = '';
+				container.appendChild(canvas);
+
+				ctx = canvas.getContext('2d');
+				ctx.imageSmoothingEnabled = false;// Отключаем сглаживание
+
+				let offsetX, offsetY, isDragging = false;
+
+				canvas.addEventListener('mousedown', (e) => {
+					isDragging = true;
+					offsetX = e.clientX;
+					offsetY = e.clientY;
+					
+				});
+
+				canvas.addEventListener('dblclick', (e) => {
+					view_x = (canvas_w - view_w) / 2 | 0;
+					view_y = (canvas_h - view_h) / 2 | 0;
+					drawScene();
+				});
+
+				canvas.addEventListener('mousemove', (e) => {
+					if (!isDragging) return;
+
+					view_x += e.movementX;
+					view_y += e.movementY;
+					drawScene();
+				});
+
+				canvas.addEventListener('mouseup', () => {
+					isDragging = false;
+				});
+				canvas.addEventListener('mouseleave', () => {
+					isDragging = false;
+				});
+
+				canvas.addEventListener('wheel', (e) => {
+					e.preventDefault();
+					//view_z *= e.deltaY < 0 ? .9: 1.1;
+					let temp_z = view_z;
+					view_z += e.deltaY < 0 ? 1: -1;
+					if(view_z < 1)view_z = 1;
+					else if(view_z > 20)view_z = 20;
+
+					let offsetX = e.offsetX - view_x;
+					let offsetY = e.offsetY - view_y;
+
+					temp_z = view_z / temp_z;
+
+					offsetX *= temp_z;
+					offsetY *= temp_z;
+
+					view_x = e.offsetX - offsetX;
+					view_y = e.offsetY - offsetY;
+
+					drawScene();
+				}, { passive: false });
+
+				drawScene();
+				info("Холст: " + view_w + " x " + view_h + ".");
+			};
+
+			function drawScene(){
+				ctx.fillStyle = '#888';//'#87CEFA';
+				ctx.fillRect(0, 0, canvas_w, canvas_h);
+
+				ctx.drawImage(view_canvas, 0, 0, view_w, view_h, view_x, view_y, view_w * view_z, view_h * view_z);
+			}
+
+			function test(){
+				let test = "test_palette";
+				out(test);
+			}
+			function out(text){
+				document.getElementById("out").innerHTML = text;
+			}
+			function info(text){
+				document.getElementById("info").innerHTML = text;
+			}
+		</script>
+	</head>
+	<body>
+		<div id="test_palette"></div>
+		<div id="block">
+			<span id="info">info</span>
+			<br>
+			<input type="button" onclick="test()" value="test" />
+			<br>
+			<span id="out">out</span>
+		</div>
+	</body>
+</html>
